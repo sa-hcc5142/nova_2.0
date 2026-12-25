@@ -38,8 +38,16 @@ To run the tests:
 
 FastAPI and SQLite for the backend. React, TypeScript, Vite and Tailwind for the frontend.
 
-## Not done yet
+## Safe by default
 
-- The Install page only checks packages. Installing, uninstalling and a history page are next.
-- It only sees global packages, not the ones inside virtual environments.
-- The check works for pip packages only, not npm.
+- DevShelf runs only on your own PC (127.0.0.1). There's no account and no cloud.
+- Project folders are read, never run or changed.
+- The package check is a pip dry run, so you see what would change before anything is installed.
+
+## Roadmap
+
+DevShelf currently covers global pip and npm packages, with compatibility checks for pip.
+
+- **Next:** install and uninstall from the app, with a history of every change
+- **Then:** compatibility checks for npm
+- **Later:** packages inside virtual environments
