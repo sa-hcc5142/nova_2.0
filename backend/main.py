@@ -92,6 +92,11 @@ def languages() -> dict[str, list[dict[str, str | None]]]:
     return {"languages": scan_languages()}
 
 
+@app.get("/api/environments")
+def environments() -> dict[str, list[str]]:
+    return {"environments": installer.list_environments()}
+
+
 @app.get("/api/session")
 def session(request: Request) -> dict[str, str]:
     _require_local_request(request)

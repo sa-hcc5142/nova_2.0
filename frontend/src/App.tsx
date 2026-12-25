@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import Library from './Library';
+import Install from './Install';
 import {
   AlertTriangle,
   Braces,
@@ -84,6 +85,7 @@ function HomePage() {
             <nav aria-label="Main navigation" style={{ display: 'flex', alignItems: 'center', gap: '14px', marginRight: '4px' }}>
               <Link to="/" aria-current="page" style={{ color: 'var(--color-accent)', fontSize: '11px', textDecoration: 'none' }}>Home</Link>
               <Link to="/library" style={{ color: 'var(--color-muted-fg)', fontSize: '11px', textDecoration: 'none' }}>Library</Link>
+              <Link to="/install" style={{ color: 'var(--color-muted-fg)', fontSize: '11px', textDecoration: 'none' }}>Install</Link>
             </nav>
             <span className="local-indicator"><span className="pulse-dot" /> LOCAL ENVIRONMENT</span>
             
@@ -186,6 +188,7 @@ function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/library" element={<Library />} />
+          <Route path="/install" element={<Install />} />
         </Route>
       </Routes>
     </BrowserRouter>

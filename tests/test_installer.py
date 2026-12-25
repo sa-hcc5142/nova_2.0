@@ -36,6 +36,33 @@ def _mock_success(monkeypatch, *, report=None, installed=None, requires_python=N
     })
 
 
+def test_environments_returns_scanned_python_interpreters(client, monkeypatch):
+    monkeypatch.setattr(installer, "list_environments", lambda: ["C:/Python/python.exe", "C:/Python311/python.exe"])
+
+    response = client.get("/api/environments")
+
+    assert response.status_code == 200
+    assert response.json() == {"environments": ["C:/Python/python.exe", "C:/Python311/python.exe"]}
+
+
+def test_check_uses_selected_scanned_environment(client, monkeypatch):
+    _mock_success(monkeypatch)
+    report_paths = []
+    monkeypatch.setattr(installer, "_pip_report", lambda path, name: report_paths.append(path) or {
+        "install": [{"metadata": {"name": "sample-package", "version": "2.0"}}]
+    })
+
+    response = client.post(
+        "/api/check",
+        json={"name": "sample-package", "environment": "C:/Python311/python.exe"},
+        headers=_headers(client),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["environment"] == "C:/Python311/python.exe"
+    assert report_paths == ["C:/Python311/python.exe"]
+
+
 def test_check_returns_metadata_exact_additions_and_caches_result(client, monkeypatch):
     _mock_success(monkeypatch, report={"install": [
         {"metadata": {"name": "sample-package", "version": "2.0"}},
