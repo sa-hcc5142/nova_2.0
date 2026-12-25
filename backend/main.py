@@ -128,8 +128,35 @@ def packages() -> dict[str, list]:
 
 
 @app.get("/api/projects")
-def list_projects() -> dict[str, list[dict[str, str]]]:
-    return {"projects": projects.get_projects()}
+def list_projects() -> dict[str, list[dict]]:
+    import_mapping: dict[str, list[str]] = {}
+    warnings_by_project: dict[str, list[str]] = {}
+    try:
+        global_packages = scan_pip_packages()
+    except Exception as error:
+        global_packages = []
+        for project in projects.get_projects():
+            warnings_by_project[project["path"]] = [f"Unable to scan global pip packages: {error}"]
+    for package in global_packages:
+        if package.get("manager") != "pip" or package.get("environment") != "global":
+            continue
+        for import_name in package.get("_import_names", []):
+            distributions = import_mapping.setdefault(import_name, [])
+            if package.get("name") and package["name"] not in distributions:
+                distributions.append(package["name"])
+    scans = projects.scan_projects(import_mapping)
+    return {
+        "projects": [
+            {
+                "name": scan["name"],
+                "path": scan["path"],
+                "python_files_read": scan["python_files_read"],
+                "warnings": warnings_by_project.get(scan["path"], []) + scan["warnings"],
+                "missing_imports": scan["missing_imports"],
+            }
+            for scan in scans
+        ]
+    }
 
 
 @app.post("/api/projects")

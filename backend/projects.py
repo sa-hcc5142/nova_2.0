@@ -5,6 +5,7 @@ from importlib import metadata
 import os
 import re
 import sqlite3
+import sys
 import time
 import tomllib
 from pathlib import Path
@@ -150,9 +151,14 @@ def scan_project(
             "listed": set(),
             "warnings": ["Project folder does not exist"],
             "scanned_files": 0,
+            "python_files_read": 0,
+            "missing_imports": [],
         }
     started = time.monotonic()
     scanned_files = 0
+    python_files_read = 0
+    imported_names: set[str] = set()
+    local_module_names: set[str] = set()
     imported_files: dict[str, list[str]] = {}
     listed: set[str] = set()
     warnings: list[str] = []
@@ -187,7 +193,15 @@ def scan_project(
             if filename == "requirements.txt" or filename == "pyproject.toml":
                 listed.update(_listed_requirements(candidate))
             elif candidate.suffix.lower() == ".py":
-                for module in _import_names(candidate):
+                python_files_read += 1
+                parts = Path(relative).parts
+                if filename != "__init__.py":
+                    local_module_names.add(Path(filename).stem)
+                if len(parts) > 1:
+                    local_module_names.add(parts[0])
+                names = _import_names(candidate)
+                imported_names.update(names)
+                for module in names:
                     for distribution in package_by_import.get(module, []):
                         key = _normalize_distribution(distribution)
                         imported_files.setdefault(key, []).append(relative)
@@ -198,6 +212,12 @@ def scan_project(
         distribution: {"files": len(set(paths)), "paths": list(dict.fromkeys(paths))[:5]}
         for distribution, paths in imported_files.items()
     }
+    missing_imports = sorted(
+        name for name in imported_names
+        if name not in sys.stdlib_module_names
+        and name not in local_module_names
+        and not package_by_import.get(name)
+    )
     return {
         "name": project["name"],
         "path": project["path"],
@@ -205,6 +225,8 @@ def scan_project(
         "listed": listed,
         "warnings": warnings,
         "scanned_files": scanned_files,
+        "python_files_read": python_files_read,
+        "missing_imports": missing_imports,
     }
 
 

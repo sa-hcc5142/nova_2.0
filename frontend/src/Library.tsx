@@ -17,11 +17,20 @@ type PackageRecord = {
   docs_url?: string | null;
   location?: string | null;
   required_by: string[];
+  used_in?: Array<{ name: string; files: number; paths: string[] }>;
   note?: string | null;
   suggestion?: PackageSuggestion | null;
 };
 
 type PackagesResponse = { packages: PackageRecord[] };
+type ProjectRecord = {
+  name: string;
+  path: string;
+  python_files_read: number;
+  warnings: string[];
+  missing_imports: string[];
+};
+type ProjectsResponse = { projects: ProjectRecord[] };
 type ManagerFilter = 'all' | 'npm' | 'pip';
 type NoteRequest = Pick<PackageRecord, 'manager' | 'environment' | 'name'> & { note: string };
 
@@ -42,27 +51,77 @@ export default function Library() {
   const [noteMessage, setNoteMessage] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [projectPath, setProjectPath] = useState('');
+  const [projectActionPath, setProjectActionPath] = useState<string | null>(null);
+
+  const loadPackages = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/packages', { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(`The package scan returned HTTP ${response.status}.`);
+      const payload = (await response.json()) as PackagesResponse;
+      if (!payload || !Array.isArray(payload.packages)) {
+        throw new Error('The package scan returned an unexpected response.');
+      }
+      setPackages(payload.packages);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not reach the local DevShelf service.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadProjects = async () => {
+    setProjectsLoading(true);
+    setProjectsError(null);
+    try {
+      const response = await fetch('/api/projects', { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(await responseError(response));
+      const payload = (await response.json()) as ProjectsResponse;
+      if (!payload || !Array.isArray(payload.projects)) {
+        throw new Error('The saved projects response was unexpected.');
+      }
+      setProjects(payload.projects);
+    } catch (cause) {
+      setProjectsError(cause instanceof Error ? cause.message : 'Could not load saved projects.');
+    } finally {
+      setProjectsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    let active = true;
-    const loadPackages = async () => {
-      try {
-        const response = await fetch('/api/packages', { headers: { Accept: 'application/json' } });
-        if (!response.ok) throw new Error(`The package scan returned HTTP ${response.status}.`);
-        const payload = (await response.json()) as PackagesResponse;
-        if (!payload || !Array.isArray(payload.packages)) {
-          throw new Error('The package scan returned an unexpected response.');
-        }
-        if (active) setPackages(payload.packages);
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : 'Could not reach the local DevShelf service.');
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
     void loadPackages();
-    return () => { active = false; };
+    void loadProjects();
   }, []);
+
+  const changeProject = async (method: 'POST' | 'DELETE', path: string) => {
+    const normalizedPath = path.trim();
+    if (!normalizedPath) {
+      setProjectsError('Enter a folder path first.');
+      return;
+    }
+    setProjectActionPath(normalizedPath);
+    setProjectsError(null);
+    try {
+      const token = await ensureSessionToken();
+      const response = await fetch('/api/projects', {
+        method,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-DevShelf-Token': token },
+        body: JSON.stringify({ path: normalizedPath }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      if (method === 'POST') setProjectPath('');
+      await Promise.all([loadProjects(), loadPackages()]);
+    } catch (cause) {
+      setProjectsError(cause instanceof Error ? cause.message : 'Could not update saved projects.');
+    } finally {
+      setProjectActionPath(null);
+    }
+  };
 
   useEffect(() => {
     if (!selectedPackage) return;
@@ -224,6 +283,42 @@ export default function Library() {
             <div className="section-meta">{loading ? 'Loading packages' : `${visiblePackages.length} shown · ${packages.length} total`}</div>
           </div>
 
+          <section className="summary-card" aria-labelledby="my-projects-heading" style={{ minHeight: 0, marginBottom: '14px', padding: '13px 14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap', marginBottom: '5px' }}>
+              <h3 id="my-projects-heading" style={{ margin: 0, fontSize: '13px' }}>My projects</h3>
+              <span style={{ color: 'var(--color-muted-fg)', fontSize: '10px' }}>DevShelf only reads these folders. It never changes or runs your files.</span>
+            </div>
+            <form onSubmit={(event) => { event.preventDefault(); void changeProject('POST', projectPath); }} style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+              <input
+                aria-label="Folder path"
+                type="text"
+                value={projectPath}
+                onChange={(event) => setProjectPath(event.target.value)}
+                placeholder="Paste a folder path…"
+                style={{ flex: '1 1 220px', minWidth: 0, padding: '8px 9px', border: '1px solid color-mix(in srgb, var(--color-border) 65%, transparent)', borderRadius: '6px', background: 'var(--color-bg)', color: 'var(--color-fg)', font: 'inherit', fontSize: '11px' }}
+              />
+              <button type="submit" disabled={projectActionPath !== null} style={primaryButtonStyle}>{projectActionPath === projectPath.trim() ? 'Adding…' : 'Add folder'}</button>
+            </form>
+            {projectsLoading ? (
+              <p role="status" style={{ margin: '10px 0 0', color: 'var(--color-muted-fg)', fontSize: '11px' }}>Loading saved projects…</p>
+            ) : projects.length > 0 ? (
+              <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0', display: 'grid', gap: '8px' }}>
+                {projects.map((project) => (
+                  <li key={project.path} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', paddingTop: '8px', borderTop: '1px solid color-mix(in srgb, var(--color-border) 35%, transparent)' }}>
+                    <div style={{ minWidth: 0, fontSize: '11px' }}>
+                      <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{project.name}</strong>
+                      <span style={{ color: 'var(--color-muted-fg)' }}>{project.python_files_read} Python {project.python_files_read === 1 ? 'file' : 'files'} read</span>
+                      {project.missing_imports?.length > 0 && <p style={{ margin: '4px 0 0', color: 'var(--color-muted-fg)', overflowWrap: 'anywhere' }}>Imported but not installed: {project.missing_imports.join(', ')}</p>}
+                      {project.warnings?.map((warning) => <p key={warning} style={{ margin: '4px 0 0', color: 'var(--color-destructive)', overflowWrap: 'anywhere' }}>Warning: {warning}</p>)}
+                    </div>
+                    <button type="button" disabled={projectActionPath !== null} onClick={() => void changeProject('DELETE', project.path)} style={dangerButtonStyle}>{projectActionPath === project.path ? 'Removing…' : 'Remove'}</button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p style={{ margin: '9px 0 0', color: 'var(--color-muted-fg)', fontSize: '11px' }}>No folders saved yet.</p>}
+            {projectsError && <p role="alert" style={{ margin: '8px 0 0', color: 'var(--color-destructive)', fontSize: '11px', overflowWrap: 'anywhere' }}>Couldn’t update projects: {projectsError}</p>}
+          </section>
+
           <div className="summary-card" style={{ minHeight: 0, marginBottom: '14px', padding: '12px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 240px', minWidth: 0, color: 'var(--color-muted-fg)' }}>
               <Search size={15} aria-hidden="true" />
@@ -296,7 +391,9 @@ export default function Library() {
                       aria-label={`Show details for ${item.name}`}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td style={{ ...cellStyle, color: 'var(--color-fg)', fontWeight: 500 }}>{item.name}</td>
+                      <td style={{ ...cellStyle, color: 'var(--color-fg)', fontWeight: 500 }}>
+                        {item.name}{item.note?.trim() && <span style={{ marginLeft: '7px', padding: '2px 5px', borderRadius: '99px', background: 'color-mix(in srgb, var(--color-accent) 13%, transparent)', color: 'var(--color-accent)', fontSize: '9px', fontWeight: 600, whiteSpace: 'nowrap' }}>My note</span>}
+                      </td>
                       <td style={{ ...cellStyle, color: 'var(--color-muted-fg)', fontVariantNumeric: 'tabular-nums' }}>{item.version || '—'}</td>
                       <td style={cellStyle}><span className="status-pill status-installed">{item.manager}</span></td>
                       <td style={{ ...cellStyle, color: 'var(--color-muted-fg)' }}>{item.environment}</td>
@@ -355,6 +452,21 @@ export default function Library() {
               <section>
                 <h3 style={{ margin: '0 0 7px', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.8px', color: 'var(--color-muted-fg)' }}>Location</h3>
                 <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, overflowWrap: 'anywhere' }}>{selectedPackage.location || 'Location unavailable.'}</p>
+              </section>
+              <section>
+                <h3 style={{ margin: '0 0 7px', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.8px', color: 'var(--color-muted-fg)' }}>Used in</h3>
+                {selectedPackage.used_in?.length ? (
+                  <ul style={{ margin: 0, paddingLeft: '17px', display: 'grid', gap: '8px', fontSize: '12px', lineHeight: 1.5 }}>
+                    {selectedPackage.used_in.map((usage) => (
+                      <li key={usage.name}>
+                        <strong>{usage.name}</strong>
+                        <ul style={{ margin: '3px 0 0', paddingLeft: '17px', color: 'var(--color-muted-fg)' }}>
+                          {usage.paths.map((path) => <li key={path} style={{ overflowWrap: 'anywhere' }}>{path}</li>)}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-muted-fg)' }}>Not used by a saved project.</p>}
               </section>
               <section>
                 <h3 style={{ margin: '0 0 7px', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.8px', color: 'var(--color-muted-fg)' }}>Needed by</h3>

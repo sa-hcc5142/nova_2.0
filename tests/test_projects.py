@@ -106,6 +106,36 @@ def test_project_suggestions_precede_requirement_and_existing_rules(tmp_path, mo
     assert by_name["parent"]["suggestion"]["text"] == "Usually used for: tooling"
 
 
+def test_projects_endpoint_reports_missing_imports_and_scan_summary(tmp_path, monkeypatch):
+    monkeypatch.setattr(notes, "DEFAULT_DB_PATH", tmp_path / "projects-api.db")
+    folder = _project_folder(tmp_path)
+    (folder / "local_module.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (folder / "app.py").write_text(
+        "import sys\nimport local_module\nimport absent_import_name\nimport global_package_module\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(main, "scan_pip_packages", lambda: [
+        {
+            "name": "global-package",
+            "manager": "pip",
+            "environment": "global",
+            "_import_names": ["global_package_module"],
+        },
+    ])
+    projects.add_project(folder)
+
+    with TestClient(main.app, base_url="http://localhost") as client:
+        project = client.get("/api/projects").json()["projects"][0]
+
+    assert project == {
+        "name": folder.name,
+        "path": str(folder),
+        "python_files_read": 2,
+        "warnings": [],
+        "missing_imports": ["absent_import_name"],
+    }
+
+
 def test_projects_endpoints_require_local_token_for_mutations(tmp_path, monkeypatch):
     monkeypatch.setattr(notes, "DEFAULT_DB_PATH", tmp_path / "api.db")
     folder = _project_folder(tmp_path)
