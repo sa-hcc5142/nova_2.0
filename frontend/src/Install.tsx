@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowDownToLine, CheckCircle2, LoaderCircle, Search } from 'lucide-react';
 
 type CheckResult = {
@@ -96,6 +97,11 @@ export default function Install() {
 
   return (
     <div className="page-shell">
+      <nav aria-label="Main navigation" style={{ display: 'flex', gap: '14px', marginBottom: '16px' }}>
+        <Link to="/" style={{ color: 'var(--color-muted-fg)', fontSize: '11px', textDecoration: 'none' }}>Home</Link>
+        <Link to="/library" style={{ color: 'var(--color-muted-fg)', fontSize: '11px', textDecoration: 'none' }}>Library</Link>
+        <Link to="/install" aria-current="page" style={{ color: 'var(--color-accent)', fontSize: '11px', textDecoration: 'none' }}>Install</Link>
+      </nav>
       <section className="intro">
         <div className="eyebrow"><span className="eyebrow-line" /> PACKAGE TOOLS <span className="eyebrow-slash">/</span> CHECK</div>
         <div className="intro-row">

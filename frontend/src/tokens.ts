@@ -3,7 +3,7 @@ export const colors = {
   surface: "rgb(17 20 23)",
   surfaceRaised: "rgb(25 29 33)",
   border: "rgb(43 49 54)",
-  text: "rgb(236 240 242)",
+  text: "#333333",
   muted: "rgb(150 160 166)",
   accent: "rgb(95 210 145)",
   accentSoft: "rgb(24 55 39)",

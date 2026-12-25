@@ -257,6 +257,7 @@ export default function Library() {
             <nav aria-label="Main navigation" style={{ display: 'flex', alignItems: 'center', gap: '14px', marginRight: '4px' }}>
               <Link to="/" style={{ color: 'var(--color-muted-fg)', fontSize: '11px', textDecoration: 'none' }}>Home</Link>
               <Link to="/library" aria-current="page" style={{ color: 'var(--color-accent)', fontSize: '11px', textDecoration: 'none' }}>Library</Link>
+              <Link to="/install" style={{ color: 'var(--color-muted-fg)', fontSize: '11px', textDecoration: 'none' }}>Install</Link>
             </nav>
             <span className="local-indicator"><span className="pulse-dot" /> LOCAL ENVIRONMENT</span>
           </div>

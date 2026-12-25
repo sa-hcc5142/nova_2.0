@@ -1,7 +1,11 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 
 const pytestArgs = process.argv.slice(2).filter((argument) => argument !== "--run");
-const pytest = spawn("py", ["-m", "pytest", "tests", ...pytestArgs], {
+const venvPython = resolve("..", ".venv", "Scripts", "python.exe");
+const [command, baseArgs] = existsSync(venvPython) ? [venvPython, []] : ["py", ["-3"]];
+const pytest = spawn(command, [...baseArgs, "-m", "pytest", "tests", ...pytestArgs], {
   cwd: "..",
   stdio: "inherit",
 });
