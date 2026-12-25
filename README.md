@@ -1,42 +1,45 @@
 # DevShelf
 
-A small local Windows app that shows the programming languages and packages on your PC and helps you remember why you installed them.
+We kept installing Python packages for different projects, and a few months later we couldn't remember what half of them were for. DevShelf is a small Windows app that shows what's on your PC and helps you keep track of why it's there.
 
-## Features
+We made it for Build With NOVA 2.0, using NOVA CLI.
 
-- **Home:** shows which languages and tools are installed (Python, Node, Java, GCC/G++, Go, Rust, .NET, Git), with a Rescan button.
-- **Library:** lists global pip and npm packages, with search, filters and sorting.
-- **Details panel:** shows each package's info and docs link, suggests a reason you might have it, and lets you save your own note.
-- **Add folder:** reads your project folders (read only) to see which packages your code uses.
-- **Install page:** checks if a PyPI package is compatible with your Python version. It does not install anything yet.
+![Home page](docs/home.png)
 
-## Requirements
+## What it does
 
-- Windows
-- Python 3.11 or newer (with the `py` launcher)
-- Node.js
+**Home** shows which languages and tools you have (Python, Node, Java, GCC/G++, Go, Rust, .NET and Git) and their versions.
 
-## How to run
+**Library** lists your global pip and npm packages. Open one to see what needs it, get a suggested reason for having it, and save your own note.
 
-1. Double-click `start.bat`.
-2. Wait for setup to finish (the first run takes longer).
-3. The browser opens at http://127.0.0.1:8000.
+![Library with a saved note](docs/library.png)
 
-If it says port 8000 is in use, close the old "DevShelf server" window and try again.
+You can also add a project folder. DevShelf reads the code and tells you which packages it imports that aren't installed. For our EEG viewer, it found PySide6 and pyqtgraph missing. It never runs or changes your files.
 
-## Tests
+**Install** checks a PyPI package before you install it: does it fit your Python version, and would it change anything you already have?
+
+![Checking pyqtgraph](docs/install.png)
+
+## Running it
+
+You need Windows, Python 3.11 or newer (with the `py` launcher) and Node.js.
+
+Double-click `start.bat`. The first run takes a while because it sets everything up, then your browser opens at http://127.0.0.1:8000.
+
+If port 8000 is busy, close the old "DevShelf server" window and try again.
+
+To run the tests:
 
 ```
 .venv\Scripts\python.exe -m pytest
 ```
 
-## Stack
+## Built with
 
-- Backend: Python, FastAPI, SQLite
-- Frontend: React, Vite, TypeScript, Tailwind, lucide-react
+FastAPI and SQLite for the backend. React, TypeScript, Vite and Tailwind for the frontend.
 
-## Limitations
+## Not done yet
 
-- Install, uninstall and History are not built yet.
-- Only global pip and npm packages are listed.
-- Runs on 127.0.0.1 only. No login, cloud or AI features.
+- The Install page only checks packages. Installing, uninstalling and a history page are next.
+- It only sees global packages, not the ones inside virtual environments.
+- The check works for pip packages only, not npm.
