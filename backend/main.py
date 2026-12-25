@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.notes import attach_notes, delete_note, save_note
 from backend.packages import scan_npm_packages, scan_pip_packages
+from backend import installer
 from backend import projects
 from backend.scanner import scan_languages
 
@@ -29,6 +30,11 @@ class NoteRequest(PackageKey):
 
 class ProjectRequest(BaseModel):
     path: str = Field(min_length=1)
+
+
+class CheckRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=214)
+    environment: str | None = None
 
 
 def _require_local_request(request: Request) -> None:
@@ -90,6 +96,19 @@ def languages() -> dict[str, list[dict[str, str | None]]]:
 def session(request: Request) -> dict[str, str]:
     _require_local_request(request)
     return {"token": SESSION_TOKEN}
+
+
+@app.post("/api/check")
+def check_package(
+    body: CheckRequest,
+    request: Request,
+    token: str | None = Header(default=None, alias="X-DevShelf-Token"),
+) -> dict:
+    _require_session(request, token)
+    try:
+        return installer.check_package(body.name, body.environment)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.get("/api/packages")
