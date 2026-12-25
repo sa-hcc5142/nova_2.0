@@ -1,0 +1,14 @@
+{
+  "milestones": [
+    {
+      "name": "Phase 3A — Check a pip package",
+      "goal": "Let a user submit a package name to the existing guarded compatibility-check API and inspect its result without changing the machine.",
+      "parts": ["package-check-ui"],
+      "how_to_try": "Open Install, enter a PyPI package name, choose a scanned Python environment if available, and run Check. Confirm the result, package metadata, and proposed changes are displayed; no package is installed."
+    }
+  ],
+  "scope": "Implement only the provided package-check UI milestone, preserving existing API behavior and other screens.",
+  "parts": [
+    { "id": "package-check-ui", "name": "Existing Install page package compatibility-check flow" }
+  ]
+}
